@@ -40,6 +40,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # 显式指定包名：默认包里的旧 tools 包已被 Google 下架，会导致安装失败
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          accept-android-sdk-licenses: true
 
       - name: Build debug APK
         working-directory: android
