@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">家里还有吗</string>
+    <string name="title_activity_main">家里还有吗</string>
+    <string name="package_name">com.william.homestock</string>
+    <string name="custom_url_scheme">com.william.homestock</string>
+</resources>
