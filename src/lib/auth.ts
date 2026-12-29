@@ -59,6 +59,7 @@ export function friendlyError(error: unknown): string {
   if (/already registered/i.test(message)) return '这个邮箱已经注册过了，直接登录吧';
   if (/password should be at least/i.test(message)) return '密码至少要 6 位';
   if (/invalid invite code/i.test(message)) return '邀请码不对，再核对一下';
+  if (/invalid registration code/i.test(message)) return '注册验证码不对，请向管理员获取';
   if (/email not confirmed/i.test(message)) return '邮箱还没验证，请先去邮箱点确认链接';
   if (/failed to fetch|network/i.test(message)) return '网络连不上，检查一下网络再试';
   return message;

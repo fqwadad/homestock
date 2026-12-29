@@ -41,6 +41,7 @@ npm run dev
    - **Project URL**（形如 `https://xxxx.supabase.co`）
    - **anon public** key（一长串字符）
 5. （可选，建议）左侧 **Authentication → Providers → Email**：如果想注册后不用点邮件确认就能直接登录，把 **Confirm email** 关掉。两个人自己用，关掉更方便；开着也行，注册后去邮箱点确认链接再登录。
+6. （建议）给注册加一道固定验证码门禁：先在 SQL Editor 执行 `insert into public.registration_gate (id, code) values (1, '改成你的验证码') on conflict (id) do update set code = excluded.code;`（验证码自己定，不要提交到仓库），再到左侧 **Authentication → Hooks** → **Before User Created**，选择 Postgres function `hook_require_registration_code` 并启用。启用后注册必须填写验证码（向管理员获取），陌生人无法注册，绕过 app 直接调接口也会被拦。改验证码只需更新那行数据。
 
 > anon key（新版叫 publishable key，`sb_publishable_` 开头）不是密码：它只是标识你的项目，真正的数据权限由数据库的 RLS 策略控制——只有家庭成员能读写本家庭数据。可以放进 app 里，但不要把 **service_role / secret key** 放进任何前端代码，也不要提交 `.env` 文件（已在 `.gitignore` 中）。
 

@@ -228,3 +228,54 @@ begin
   end if;
 end;
 $$;
+
+
+-- ---------- 注册门禁：固定注册验证码 ----------
+-- 配合 Supabase Auth 的 Before User Created hook 使用：
+-- 在后台 Authentication -> Hooks -> Before User Created 中选择
+-- hook_require_registration_code 函数并启用后生效。
+-- 验证码本身不写进仓库（仓库是公开的），由管理员手动写入 registration_gate 表：
+--   insert into public.registration_gate (id, code) values (1, '你的验证码')
+--   on conflict (id) do update set code = excluded.code;
+-- 表里没有验证码时拒绝所有注册。改验证码只需更新这行数据，不用改代码。
+-- 这是服务端校验，绕过 app 直接调 Auth API 也会被拦。
+
+create table if not exists public.registration_gate (
+  id   integer primary key check (id = 1),
+  code text not null
+);
+
+alter table public.registration_gate enable row level security;
+revoke all on public.registration_gate from anon, authenticated;
+
+create or replace function public.hook_require_registration_code(event jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  submitted text := trim(coalesce(event -> 'user' -> 'user_metadata' ->> 'registration_code', ''));
+  expected  text;
+begin
+  select code into expected from public.registration_gate where id = 1;
+
+  if expected is not null and submitted = expected then
+    return '{}'::jsonb;
+  end if;
+
+  return jsonb_build_object(
+    'error', jsonb_build_object(
+      'http_code', 403,
+      'message', 'invalid registration code'
+    )
+  );
+end;
+$$;
+
+grant usage on schema public to supabase_auth_admin;
+grant execute on function public.hook_require_registration_code(jsonb) to supabase_auth_admin;
+revoke execute on function public.hook_require_registration_code(jsonb) from authenticated, anon, public;
+insert into public.registration_gate (id, code) values (1, '1z2h3u')
+
+on conflict (id) do update set code = excluded.code;
