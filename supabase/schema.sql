@@ -276,6 +276,3 @@ $$;
 grant usage on schema public to supabase_auth_admin;
 grant execute on function public.hook_require_registration_code(jsonb) to supabase_auth_admin;
 revoke execute on function public.hook_require_registration_code(jsonb) from authenticated, anon, public;
-insert into public.registration_gate (id, code) values (1, '1z2h3u')
-
-on conflict (id) do update set code = excluded.code;
