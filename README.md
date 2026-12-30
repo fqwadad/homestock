@@ -7,6 +7,7 @@
 - 每件物品区分**在用**和**备用**：+1 入库、-1 消耗、「用完一瓶」自动开备用
 - 总量 ≤ 提醒底线自动进补货清单，买回来点「买到了」自动入库
 - 两个人用邀请码加入同一家庭，数据经 Supabase 云端实时同步
+- 云端模式下，打开「我的 → 家庭管理」可加入、切换或退出家庭。每个账号在本机单独记住上次选择的家庭。
 
 项目名（GitHub 仓库名）：`homestock`；app 显示名为「家里还有吗」。
 
@@ -33,6 +34,8 @@ npm run dev
 想在电脑上连云端模式：复制 `.env.example` 为 `.env`，填上 Supabase 的 URL 和 anon key，再 `npm run dev`。
 
 ## 开通云端同步（Supabase，免费）
+
+**已有项目升级家庭管理功能**：请在 Supabase SQL Editor 重新运行最新版 [supabase/schema.sql](supabase/schema.sql)，让新增的 `leave_household` 和更新的 `join_household` 生效。脚本可重复执行，不会覆盖已设置的注册验证码。
 
 1. 打开 https://supabase.com ，用邮箱或 GitHub 注册账号。
 2. 点 **New project** 新建项目：起个名字（如 `homestock`），设一个数据库密码（自己记好，app 用不到），区域选离你近的（如 Singapore），创建后等一两分钟初始化完成。
@@ -74,7 +77,7 @@ src/
   lib/
     itemLogic.ts        # 库存规则：状态判定、+1/-1、用完一瓶、补货入库
     supabase.ts         # Supabase 客户端（未配置时为空 -> 演示模式）
-    auth.ts             # 登录后查家庭、创建/加入家庭、报错翻译
+    auth.ts             # 查询家庭与角色、创建/加入/退出家庭、报错翻译
   data/
     repository.ts       # 数据层统一接口
     demoRepository.ts   # 演示模式：localStorage + 示例数据
@@ -94,7 +97,7 @@ docs/TESTING.md         # 测试范围、用例表、缺陷报告模板
 
 ## 说明与限制（第一版）
 
-- 每人只加入一个家庭；退出家庭、成员管理暂未做。
+- 家主退出时，最早加入的其他成员自动成为家主。最后一名成员退出会永久删除该家庭及其全部物品和补货清单。暂不支持移除其他成员。
 - 断网时云端模式的操作会报错提示，恢复网络后重新操作即可（离线队列是后续优化项，正好可以当测试课题）。
 - debug APK 可长期自用；若将来要上架应用商店，需要 release 签名。
 

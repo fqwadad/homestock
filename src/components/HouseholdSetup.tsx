@@ -54,7 +54,6 @@ export default function HouseholdSetup({ client, onReady, onSignOut, notify }: P
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="比如 A3K9QX"
-            maxLength={6}
             autoCapitalize="characters"
           />
         </label>
@@ -63,7 +62,7 @@ export default function HouseholdSetup({ client, onReady, onSignOut, notify }: P
       <button
         type="button"
         className="primary-btn"
-        disabled={busy || (mode === 'join' && code.trim().length < 6)}
+        disabled={busy || (mode === 'join' && !code.trim())}
         onClick={() => void submit()}
       >
         {busy ? '请稍等…' : mode === 'create' ? '创建家庭' : '加入'}

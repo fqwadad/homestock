@@ -185,25 +185,88 @@ begin
 
   select * into result
   from public.households
-  where invite_code = upper(trim(code));
+  where invite_code = upper(trim(code))
+  for update;
 
   if not found then
     raise exception 'invalid invite code';
   end if;
 
-  -- 重复加入不报错，直接返回该家庭
   insert into public.household_members (household_id, user_id, role)
   values (result.id, auth.uid(), 'member')
   on conflict (household_id, user_id) do nothing;
+
+  if not found then
+    raise exception 'already a household member';
+  end if;
 
   return result;
 end;
 $$;
 
+-- ---------- RPC：退出当前家庭 ----------
+-- 客户端传入确认时是否为最后一人，防止两人同时退出时意外删家。
+create or replace function public.leave_household(household_id uuid, expected_last boolean default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller_id uuid := auth.uid();
+  my_role text;
+  successor_id uuid;
+begin
+  if caller_id is null then
+    raise exception 'not authenticated';
+  end if;
+
+  -- 与加入操作锁定同一家庭行，等前一次操作提交后再读取成员。
+  perform 1 from public.households h
+  where h.id = $1 and public.is_household_member(h.id)
+  for update;
+  if not found then
+    raise exception 'not a household member';
+  end if;
+
+  select m.role into my_role
+  from public.household_members m
+  where m.household_id = $1 and m.user_id = caller_id;
+  if not found then
+    raise exception 'not a household member';
+  end if;
+
+  select m.user_id into successor_id
+  from public.household_members m
+  where m.household_id = $1 and m.user_id <> caller_id
+  order by m.joined_at, m.user_id
+  limit 1;
+
+  if expected_last is not null and expected_last <> (successor_id is null) then
+    raise exception 'household members changed';
+  end if;
+
+  if successor_id is null then
+    -- 外键同时清理成员、物品和补货清单。
+    delete from public.households h where h.id = $1;
+    return;
+  end if;
+
+  if my_role = 'owner' then
+    update public.household_members m set role = 'owner'
+    where m.household_id = $1 and m.user_id = successor_id;
+  end if;
+  delete from public.household_members m
+  where m.household_id = $1 and m.user_id = caller_id;
+end;
+$$;
+
 revoke all on function public.create_household(text) from public, anon;
 revoke all on function public.join_household(text) from public, anon;
+revoke all on function public.leave_household(uuid, boolean) from public, anon;
 grant execute on function public.create_household(text) to authenticated;
 grant execute on function public.join_household(text) to authenticated;
+grant execute on function public.leave_household(uuid, boolean) to authenticated;
 
 -- ---------- Realtime：物品/补货变化实时推送给家庭成员 ----------
 -- 前端订阅 postgres_changes；RLS 会保证只有成员收到本家庭的变更

@@ -78,6 +78,10 @@ select {
 }
 
 .household-badge {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: var(--primary-soft);
   color: var(--primary);
   font-size: 12px;
@@ -526,6 +530,7 @@ select {
 }
 
 .profile-card h3 {
+  overflow-wrap: anywhere;
   margin: 0 0 8px;
   font-size: 16px;
   display: flex;
@@ -561,6 +566,69 @@ select {
   font-weight: 800;
   letter-spacing: 4px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.manage-households,
+.household-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+  font-size: 14px;
+  text-align: left;
+}
+
+.manage-households {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding: 16px 0 2px;
+  font-weight: 600;
+}
+
+.household-option {
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+
+.household-option[aria-current="true"] {
+  background: var(--primary-soft);
+  cursor: default;
+}
+
+.household-option span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.household-option strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.household-option small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.household-manager form {
+  margin-top: 14px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.household-manager label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.household-error {
+  color: var(--danger);
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .tips {

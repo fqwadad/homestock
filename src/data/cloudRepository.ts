@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Item, ItemDraft, ManualShoppingEntry } from '../types';
-import type { Repository } from './repository';
+import { newId, type Repository } from './repository';
 
 interface ItemRow {
   id: string;
@@ -93,12 +93,17 @@ export class CloudRepository implements Repository {
     const { error } = await this.client
       .from('items')
       .update(toRow(item, this.householdId))
+      .eq('household_id', this.householdId)
       .eq('id', item.id);
     if (error) throw error;
   }
 
   async deleteItem(id: string): Promise<void> {
-    const { error } = await this.client.from('items').delete().eq('id', id);
+    const { error } = await this.client
+      .from('items')
+      .delete()
+      .eq('household_id', this.householdId)
+      .eq('id', id);
     if (error) throw error;
   }
 
@@ -134,13 +139,15 @@ export class CloudRepository implements Repository {
     const { error } = await this.client
       .from('shopping_items')
       .delete()
+      .eq('household_id', this.householdId)
       .eq('id', id);
     if (error) throw error;
   }
 
   subscribe(onChange: () => void): () => void {
     const channel = this.client
-      .channel(`household-${this.householdId}`)
+      // 快速切回同一家庭时，旧频道可能仍在异步退订。
+      .channel(`household-${this.householdId}-${newId()}`)
       .on(
         'postgres_changes',
         {
@@ -161,7 +168,9 @@ export class CloudRepository implements Repository {
         },
         onChange,
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') onChange();
+      });
     return () => {
       void this.client.removeChannel(channel);
     };

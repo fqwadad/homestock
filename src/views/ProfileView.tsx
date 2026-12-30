@@ -1,25 +1,23 @@
 import { useState } from 'react';
-import { Copy, FlaskConical, LogOut, RotateCcw, Users } from 'lucide-react';
-import type { Household } from '../types';
+import { ChevronRight, Copy, FlaskConical, LogOut, RotateCcw, Users } from 'lucide-react';
+import HouseholdManager, { type HouseholdControls } from '../components/HouseholdManager';
 
 interface Props {
-  mode: 'demo' | 'cloud';
-  email: string | null;
-  household: Household | null;
-  onSignOut: () => void;
+  cloud?: HouseholdControls;
+  email?: string;
   onResetDemo: () => void;
   notify: (message: string) => void;
 }
 
 export default function ProfileView({
-  mode,
+  cloud,
   email,
-  household,
-  onSignOut,
   onResetDemo,
   notify,
 }: Props) {
   const [copied, setCopied] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const household = cloud?.household;
 
   const copyInviteCode = async () => {
     if (!household) return;
@@ -35,7 +33,7 @@ export default function ProfileView({
 
   return (
     <section>
-      {mode === 'demo' ? (
+      {!cloud ? (
         <div className="profile-card demo-card">
           <h3>
             <FlaskConical size={18} /> 演示模式
@@ -60,11 +58,17 @@ export default function ProfileView({
               <Copy size={16} />
               {copied ? '已复制' : '复制'}
             </button>
+            <button type="button" className="manage-households" onClick={() => setManaging(true)}>
+              家庭管理 <ChevronRight size={18} />
+            </button>
           </div>
+          {managing && (
+            <HouseholdManager {...cloud} notify={notify} onClose={() => setManaging(false)} />
+          )}
           <div className="profile-card">
             <h3>账号</h3>
             <p>{email}</p>
-            <button type="button" className="ghost-btn" onClick={onSignOut}>
+            <button type="button" className="ghost-btn" onClick={() => void cloud.client.auth.signOut()}>
               <LogOut size={15} /> 退出登录
             </button>
           </div>
