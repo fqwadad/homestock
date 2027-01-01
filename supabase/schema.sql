@@ -24,6 +24,16 @@ create table if not exists public.household_members (
   primary key (household_id, user_id)
 );
 
+-- 账号共用一份资料。没有资料行或名字为空值时，由客户端显示「家庭成员」。
+create table if not exists public.profiles (
+  id           uuid primary key references auth.users (id) on delete cascade,
+  display_name text check (
+    char_length(display_name) between 1 and 12
+    and display_name !~ '^[[:space:]]|[[:space:]]$'
+  ),
+  updated_at   timestamptz not null default now()
+);
+
 create table if not exists public.items (
   id           uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households (id) on delete cascade,
@@ -73,6 +83,11 @@ create trigger items_touch_updated_at
   before update on public.items
   for each row execute function public.touch_updated_at();
 
+drop trigger if exists profiles_touch_updated_at on public.profiles;
+create trigger profiles_touch_updated_at
+  before update on public.profiles
+  for each row execute function public.touch_updated_at();
+
 -- ---------- 权限辅助函数 ----------
 -- security definer：以函数所有者权限查成员表，避免 RLS 策略自引用死循环
 
@@ -93,12 +108,15 @@ $$;
 
 alter table public.households        enable row level security;
 alter table public.household_members enable row level security;
+alter table public.profiles          enable row level security;
 alter table public.items             enable row level security;
 alter table public.shopping_items    enable row level security;
 
 -- Data API 访问授权（新版 Supabase 默认不自动授权，必须显式 grant；具体行级权限由下面的 RLS 策略控制）
 grant select, update on public.households to authenticated;
 grant select on public.household_members to authenticated;
+revoke all on public.profiles from public, anon, authenticated;
+grant select, insert, update on public.profiles to authenticated;
 grant select, insert, update, delete on public.items to authenticated;
 grant select, insert, update, delete on public.shopping_items to authenticated;
 
@@ -118,6 +136,28 @@ drop policy if exists household_members_select on public.household_members;
 create policy household_members_select on public.household_members
   for select to authenticated
   using (public.is_household_member(household_id));
+
+-- 只能读本人及至少共享一个家庭的账号，写入前后都必须是本人。
+drop policy if exists profiles_select on public.profiles;
+create policy profiles_select on public.profiles
+  for select to authenticated
+  using (
+    id = auth.uid() or exists (
+      select 1 from public.household_members m
+      where m.user_id = profiles.id and public.is_household_member(m.household_id)
+    )
+  );
+
+drop policy if exists profiles_insert on public.profiles;
+create policy profiles_insert on public.profiles
+  for insert to authenticated
+  with check (id = auth.uid());
+
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles
+  for update to authenticated
+  using (id = auth.uid())
+  with check (id = auth.uid());
 
 drop policy if exists items_all on public.items;
 create policy items_all on public.items

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Check, ChevronRight, LogOut, X } from 'lucide-react';
 import type { Household } from '../types';
+import { fetchHouseholdMembers, saveDisplayName, type HouseholdMember } from '../lib/profiles';
 import {
   fetchMyHouseholds, friendlyError, isLastMember, joinHousehold, leaveHousehold,
   type Membership,
@@ -25,8 +26,12 @@ export default function HouseholdManager({
 }: Props) {
   const [list, setList] = useState<Membership[]>([]);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'join' | 'leave' | null>(null);
+  const [busy, setBusy] = useState<'join' | 'leave' | 'save' | null>(null);
   const [error, setError] = useState('');
+  const [members, setMembers] = useState<HouseholdMember[]>([]);
+  const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
+  const [saved, setSaved] = useState(false);
 
   // 每次打开都重新读取角色，其他成员可能刚刚退出或转让了家主。
   useEffect(() => {
@@ -44,6 +49,40 @@ export default function HouseholdManager({
     });
     return () => { cancelled = true; };
   }, [client, userId, household.id, notify, onRefresh]);
+
+  // 名字加载失败不影响家庭切换和退出。
+  useEffect(() => {
+    let cancelled = false;
+    void fetchHouseholdMembers(client, household.id).then((rows) => {
+      if (cancelled) return;
+      const self = rows.find((m) => m.userId === userId);
+      if (!self) {
+        onRefresh();
+        return;
+      }
+      setMembers(rows);
+      setName(self.displayName ?? '');
+    }).catch((err) => {
+      if (!cancelled) setNameError(friendlyError(err, '成员列表加载失败，请重新打开家庭管理'));
+    });
+    return () => { cancelled = true; };
+  }, [client, household.id, userId, onRefresh]);
+
+  const saveName = async () => {
+    setBusy('save');
+    setNameError('');
+    setSaved(false);
+    try {
+      const displayName = await saveDisplayName(client, userId, name);
+      setName(displayName);
+      setMembers((prev) => prev.map((m) => m.userId === userId ? { ...m, displayName } : m));
+      setSaved(true);
+    } catch (err) {
+      setNameError(friendlyError(err, '名字保存失败，请稍后重试'));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const join = async () => {
     if (list.some((h) => h.inviteCode === code.trim().toUpperCase())) {
@@ -109,12 +148,55 @@ export default function HouseholdManager({
             >
               <span>
                 <strong>{h.name}</strong>
-                <small>{h.role === 'owner' ? '家主' : '成员'} · {h.inviteCode}</small>
+                <small>{h.role === 'owner' ? '家主' : '成员'}</small>
               </span>
               {current ? <><Check size={16} /> 当前家庭</> : <>切换 <ChevronRight size={16} /></>}
             </button>
           );
         })}
+        {list.length > 0 && (
+          <section className="household-members">
+            <h3>当前家庭成员</h3>
+            {!members.length && !nameError && <p>正在加载成员…</p>}
+            {members.length > 0 && (
+              <>
+                <ul>
+                  {members.map((m) => (
+                    <li key={m.userId}>
+                      <span>{m.displayName ?? '家庭成员'}</span>
+                      {m.userId === userId && <span className="chip chip-ok">我</span>}
+                      <small>{m.role === 'owner' ? '家主' : '成员'}</small>
+                    </li>
+                  ))}
+                </ul>
+                <form onSubmit={(e) => { e.preventDefault(); if (!busy) void saveName(); }}>
+                  <label htmlFor="display-name">我的名字</label>
+                  <div className="manual-add">
+                    <input
+                      id="display-name"
+                      placeholder="输入 1–12 个字符"
+                      autoComplete="nickname"
+                      value={name}
+                      disabled={!!busy}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        setNameError('');
+                        setSaved(false);
+                      }}
+                    />
+                    <button className="primary-btn small" disabled={!!busy}>
+                      {busy === 'save' ? '保存中…' : '保存'}
+                    </button>
+                  </div>
+                  <p className="field-hint" role="status">
+                    {saved ? '已保存，所有家庭都已更新' : '你加入的所有家庭都会显示这个名字'}
+                  </p>
+                </form>
+              </>
+            )}
+            {nameError && <p role="alert" className="household-error">{nameError}</p>}
+          </section>
+        )}
         {list.length > 0 && (
           <form onSubmit={(e) => { e.preventDefault(); if (!busy) void join(); }}>
             <label htmlFor="join-code">加入其他家庭</label>

@@ -8,6 +8,7 @@
 - 总量 ≤ 提醒底线自动进补货清单，买回来点「买到了」自动入库
 - 两个人用邀请码加入同一家庭，数据经 Supabase 云端实时同步
 - 云端模式下，打开「我的 → 家庭管理」可加入、切换或退出家庭。每个账号在本机单独记住上次选择的家庭。
+- 在「家庭管理 → 我的名字」保存 1–12 个字符的昵称，所有家庭共用。其他成员重新打开家庭管理就能看到新名字，未设置时显示「家庭成员」。
 
 项目名（GitHub 仓库名）：`homestock`；app 显示名为「家里还有吗」。
 
@@ -35,7 +36,7 @@ npm run dev
 
 ## 开通云端同步（Supabase，免费）
 
-**已有项目升级家庭管理功能**：请在 Supabase SQL Editor 重新运行最新版 [supabase/schema.sql](supabase/schema.sql)，让新增的 `leave_household` 和更新的 `join_household` 生效。脚本可重复执行，不会覆盖已设置的注册验证码。
+**已有项目升级家庭管理和昵称功能**：请在 Supabase SQL Editor 重新运行最新版 [supabase/schema.sql](supabase/schema.sql)，创建 `profiles` 表和昵称访问策略，并更新 `leave_household`、`join_household`。脚本可重复执行，不会覆盖已设置的注册验证码。
 
 1. 打开 https://supabase.com ，用邮箱或 GitHub 注册账号。
 2. 点 **New project** 新建项目：起个名字（如 `homestock`），设一个数据库密码（自己记好，app 用不到），区域选离你近的（如 Singapore），创建后等一两分钟初始化完成。
